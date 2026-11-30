@@ -730,7 +730,7 @@ function pgOf(doc,ids){const {_pg,...d}=doc;if(!Array.isArray(_pg)||ids.length<2
 async function saveNew(doc,blobs){
   const recId=newId(),ids=[];
   if(navigator.onLine!==false){
-    try{if(blobs.length)ids.push(...await assets.uploadMany(blobs));
+    try{if(blobs.length)ids.push(...await assets.uploadMany(blobs,blobs.length>1?n=>showMsg(`上傳照片 ${Math.min(n+1,blobs.length)}/${blobs.length}…`):undefined));
       await db.collection("records").doc(recId).set({...pgOf(doc,ids),photos:ids});return "saved"}
     catch(e){if(!isNetErr(e))throw e}
   }
@@ -2045,7 +2045,7 @@ $("recForm").onsubmit=async e=>{
   snapP.forEach(p=>{p._sv=1});if(!wasEditing)resetFields();renderPending();
   try{
     const blobs=[];
-    for(let i=0;i<snapP.length;i++){let blob;try{blob=await compress(snapP[i].file)}catch(err){blob=snapP[i].file}blobs.push(blob)}
+    for(let i=0;i<snapP.length;i++){if(snapP.length>1)showMsg(`處理照片 ${i+1}/${snapP.length}…`);let blob;try{blob=await compress(snapP[i].file)}catch(err){blob=snapP[i].file}blobs.push(blob)}
     // 照片還在等定位就先等（最多10秒），存太快也不會漏掉GPS
     if(snapP.some(p=>p.ex.fresh&&p.ex.lat==null)){showMsg("等待定位…");const g=geoFresh()||await geoWait(20000);
       if(g)snapP.forEach(p=>{if(p.ex.fresh&&p.ex.lat==null)Object.assign(p.ex,{lat:g.lat,lng:g.lng,acc:g.acc,src:"device"})})}
@@ -2069,7 +2069,7 @@ $("recForm").onsubmit=async e=>{
     let queued=false;
     if(editing){ // 編輯既有紀錄須連網（不進待上傳）
       const ids=[];
-      if(blobs.length){showMsg(`上傳照片（${blobs.length} 張）…`);ids.push(...await assets.uploadMany(blobs))}
+      if(blobs.length){showMsg(`上傳照片 1/${blobs.length}…`);ids.push(...await assets.uploadMany(blobs,n=>showMsg(`上傳照片 ${Math.min(n+1,blobs.length)}/${blobs.length}…`)))}
       const upd={...body,photos:[...editKeep,...ids]};
       if(upd.photos.length>1){const pg={};editKeep.forEach(p=>{const g=geoOf(editing,p);if(g)pg[p]=g});ids.forEach((id,i)=>{const g=pGeo(snapP[i]);if(g)pg[id]=g});if(Object.keys(pg).length)upd.pgeo=pg}
       const removed=(editing.photos||[]).filter(p=>!editKeep.includes(p));
@@ -2079,7 +2079,7 @@ $("recForm").onsubmit=async e=>{
       if(assets)for(const p of removed){if(!photoShared(p,[editing.id]))try{await assets.delete(p)}catch(e){}}
       cancelEdit();
     }else{
-      showMsg(blobs.length?`上傳照片（${blobs.length} 張）…`:"儲存中…");
+      showMsg(blobs.length?`上傳照片 1/${blobs.length}…`:"儲存中…");
       const doc={...body,createdAt:Date.now(),takenAt:tp?fmtExifTime(tp.ex.taken):"",
         lat:gp?gp.ex.lat:null,lng:gp?gp.ex.lng:null,gpsSource:gp?(gp.ex.src||"exif"):"none",...(gp&&gp.ex.acc!=null?{gpsAcc:gp.ex.acc}:{}),...(snapP.length>1?{_pg:snapP.map(pGeo)}:{})};
       queued=(await saveNew(doc,blobs))==="queued";
