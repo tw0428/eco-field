@@ -1814,7 +1814,7 @@ function recCard(r,c,onEdit){
         // 詳情窗：多張時每張下面顯示該張的拍攝時間／樁號，可調順序（首張＝紀錄的位置）、拆出
         if(onEdit){
           const multi=r.photos.length>1,g=geoOf(r,p),row=document.createElement("div");row.className="photorow";
-          const cap=document.createElement("span");cap.className="mut";cap.textContent=multi?(pi===0?"首張（紀錄位置）":`第${pi+1}張`)+(g?"｜"+[g.takenAt&&g.takenAt.slice(5),g.stake,g.lat==null?"無GPS":""].filter(Boolean).join("　"):"｜無個別位置紀錄"):"";row.appendChild(cap);
+          const cap=document.createElement("span");cap.className="mut";cap.textContent=multi?(pi===0?"首張（紀錄位置）":`第${pi+1}張`)+(g?"｜"+[g.takenAt&&g.takenAt.slice(5),g.stake,g.lat==null?"無GPS":`${g.lat}, ${g.lng}`+(g.gpsSource==="device"&&g.gpsAcc!=null?` ±${g.gpsAcc}m`:"")].filter(Boolean).join("　"):"｜無個別位置紀錄"):"";row.appendChild(cap);
           const mv=(t,fn)=>{const x=document.createElement("button");x.type="button";x.className="mini";x.textContent=t;x.onclick=async()=>{if(!rvOk())return;x.disabled=true;try{await fn();rvDirty=null;const st=$("rvBody").scrollTop,nr=records.find(q=>q.id===r.id);if(nr){openRec(nr);$("rvBody").scrollTop=st}}catch(e){x.disabled=false;x.textContent="失敗，請再按一次"}};row.appendChild(x)};
           mv("↻ 旋轉",()=>rotatePhoto(r,p));
           if(pi>0){mv("‹ 前移",()=>{const o=[...r.photos];[o[pi-1],o[pi]]=[o[pi],o[pi-1]];return reorderPhotos(r,o)});
