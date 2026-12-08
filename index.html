@@ -2766,7 +2766,9 @@ addEventListener("scroll",fabUpd,{passive:true});addEventListener("resize",fabUp
 // 電腦寬版：右欄（照片牆）還沒貼到頁首時，下緣會超出視窗、最後幾列看不到，要先捲左邊頁面才捲得到 → 高度依右欄實際位置算到視窗底
 {const WIDE=matchMedia("(min-width:1100px) and (pointer:fine)"),sec=document.querySelector(".wrap>section.list");let q=0;
   const fit=()=>{q=0;if(!sec)return;if(!WIDE.matches){sec.style.maxHeight="";return}sec.style.maxHeight=Math.max(200,innerHeight-Math.max(sec.getBoundingClientRect().top,0)-10)+"px"};
-  const req=()=>{if(!q)q=requestAnimationFrame(fit)};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);WIDE.addEventListener("change",req);new ResizeObserver(req).observe(document.body);fit()}
+  const req=()=>{if(!q)q=requestAnimationFrame(fit)};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);WIDE.addEventListener("change",req);new ResizeObserver(req).observe(document.body);
+  // 開關照片檢視器／紀錄詳情會切換 body overflow（捲軸消失又出現），高度要重算，否則右欄卡在開啟時的高度
+  new MutationObserver(()=>{req();setTimeout(req,120)}).observe(document.body,{attributes:true,attributeFilter:["style"]});fit()}
 
 // 階段沒選過＝畫面上預設的施工中（同curStage），分組也照這個
 makePicker($("caseSel"),"eco-recent-field",id=>{const c=cases.find(x=>x.id===id)||{},z=zoneInfo(c);return {name:c.name||"",area:c.area||"",plan:c.plan||"",stage:stageOf(id)||"施工中",group:z&&zoneMates(id).length>1?z.base:""}},{
