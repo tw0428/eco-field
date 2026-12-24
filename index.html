@@ -2625,12 +2625,12 @@ async function openMap(focusMe,focusRec){
       mapLabels.push(...g.filter((p,i)=>p.show===false?false:p.show===true||i===0||i===g.length-1||p.note))});
   }
   (Array.isArray(c.sites)?c.sites:[]).forEach(p=>{if(p.lat==null)return;L.marker([p.lat,p.lng]).addTo(mapLayers).bindTooltip(p.label,{permanent:true,direction:"right"});pts.push([p.lat,p.lng])});
-  // 紀錄點位：有兩個以上日期時依日期分色，左下角圖例可逐日開關；只有一天則依階段上色
+  // 紀錄點位：依日期分色，左下角圖例可逐日開關（只有一天也顯示圖例）
   const recs=records.filter(r=>r.caseId===curCase&&r.lat!=null),dayG=new Map();
   [...new Set(recs.map(recDay))].sort().forEach((d,i)=>dayG.set(d,{col:DAY_COLORS[i%DAY_COLORS.length],n:0,stg:new Set(),lay:L.layerGroup().addTo(mapLayers)}));
   recs.forEach(r=>{
     const dg=dayG.get(recDay(r));dg.n++;dg.stg.add(r.stage||"未分階段");
-    const m=L.circleMarker([r.lat,r.lng],{radius:8,weight:2,color:"#fff",fillColor:dayG.size>1?dg.col:stgColor(r.stage),fillOpacity:.95}).addTo(dg.lay);pts.push([r.lat,r.lng]);
+    const m=L.circleMarker([r.lat,r.lng],{radius:8,weight:2,color:"#fff",fillColor:dg.col,fillOpacity:.95}).addTo(dg.lay);pts.push([r.lat,r.lng]);
     m.on("click",()=>{
       const d=document.createElement("div");d.style.cssText="width:180px;font-size:13px";
       if(r.photos&&r.photos.length){const i=document.createElement("img");i.style.cssText="width:180px;height:130px;object-fit:cover;border-radius:6px;display:block;cursor:pointer";setImg(i,r.photos[0]);
@@ -2662,7 +2662,7 @@ async function openMap(focusMe,focusRec){
 const DAY_COLORS=["#2e7d32","#8e24aa","#ef6c00","#00a3a3","#d81b8c","#6d4c41","#c0a800","#37474f","#7cb342","#4527a0"];
 let dayCtl=null;
 function renderDayCtl(dayG){
-  if(dayCtl){dayCtl.remove();dayCtl=null}if(dayG.size<2)return;
+  if(dayCtl){dayCtl.remove();dayCtl=null}if(!dayG.size)return;
   dayCtl=L.control({position:"bottomleft"});
   dayCtl.onAdd=()=>{
     const d=L.DomUtil.create("div","ovctl dayctl");L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
