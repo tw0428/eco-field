@@ -204,6 +204,7 @@ html,body{overflow-x:clip}
 .ovctl .ovh{font-weight:600;margin:0;padding:2px 0;border:0;background:none;color:inherit;font-size:inherit;cursor:pointer;display:block;width:100%;text-align:left}.ovctl label{display:block;cursor:pointer}.ovctl .ovst{color:#888}
 .ovctl .ovsw{display:flex;gap:6px;margin-top:6px}.ovctl .ovsw button{width:24px;height:24px;padding:0;border-radius:50%;border:1px solid #999;cursor:pointer}
 .ovctl .ovsw button[aria-pressed="true"]{outline:2px solid #2a7de1;outline-offset:1px}
+.dayctl{max-width:260px}.dayctl .daybody{max-height:32vh;overflow:auto}.daydot{display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 5px 0 4px;vertical-align:-1px}
 .ovctl .ovr{display:flex;align-items:center;gap:4px;margin-top:4px;color:#666}.ovctl input[type=range]{flex:1;min-width:0}
 .phnum{height:24px;box-sizing:border-box;border-radius:12px;background:#ff2a2a;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);font:700 13px/20px system-ui,sans-serif;text-align:center;white-space:nowrap}
 .stklbl{background:#fff;color:#222;border:1px solid #bbb;border-radius:4px;padding:3px 6px;font-size:12px;line-height:16px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25);box-sizing:border-box}
@@ -2624,8 +2625,12 @@ async function openMap(focusMe,focusRec){
       mapLabels.push(...g.filter((p,i)=>p.show===false?false:p.show===true||i===0||i===g.length-1||p.note))});
   }
   (Array.isArray(c.sites)?c.sites:[]).forEach(p=>{if(p.lat==null)return;L.marker([p.lat,p.lng]).addTo(mapLayers).bindTooltip(p.label,{permanent:true,direction:"right"});pts.push([p.lat,p.lng])});
-  records.filter(r=>r.caseId===curCase&&r.lat!=null).forEach(r=>{
-    const m=L.circleMarker([r.lat,r.lng],{radius:8,weight:2,color:"#fff",fillColor:stgColor(r.stage),fillOpacity:.95}).addTo(mapLayers);pts.push([r.lat,r.lng]);
+  // 紀錄點位：有兩個以上日期時依日期分色，左下角圖例可逐日開關；只有一天則依階段上色
+  const recs=records.filter(r=>r.caseId===curCase&&r.lat!=null),dayG=new Map();
+  [...new Set(recs.map(recDay))].sort().forEach((d,i)=>dayG.set(d,{col:DAY_COLORS[i%DAY_COLORS.length],n:0,stg:new Set(),lay:L.layerGroup().addTo(mapLayers)}));
+  recs.forEach(r=>{
+    const dg=dayG.get(recDay(r));dg.n++;dg.stg.add(r.stage||"未分階段");
+    const m=L.circleMarker([r.lat,r.lng],{radius:8,weight:2,color:"#fff",fillColor:dayG.size>1?dg.col:stgColor(r.stage),fillOpacity:.95}).addTo(dg.lay);pts.push([r.lat,r.lng]);
     m.on("click",()=>{
       const d=document.createElement("div");d.style.cssText="width:180px;font-size:13px";
       if(r.photos&&r.photos.length){const i=document.createElement("img");i.style.cssText="width:180px;height:130px;object-fit:cover;border-radius:6px;display:block;cursor:pointer";setImg(i,r.photos[0]);
@@ -2643,7 +2648,7 @@ async function openMap(focusMe,focusRec){
       const h=grp.find(x=>Math.hypot((x.lng-g.lng)*kx,(x.lat-g.lat)*110540)<5);if(h)h.n.push(i+1);else grp.push({lat:g.lat,lng:g.lng,n:[i+1]})});
     grp.forEach(x=>{const t=x.n.join("·"),w=Math.max(24,t.length*8+12);
       L.marker([x.lat,x.lng],{zIndexOffset:1000,icon:L.divIcon({className:"",html:`<div class="phnum" style="width:${w}px">${t}</div>`,iconSize:[w,24],iconAnchor:[w/2,12]})}).addTo(mapLayers);pts.push([x.lat,x.lng])})}
-  renderOverlayCtl(c);
+  renderOverlayCtl(c);renderDayCtl(dayG);
   drawMe();clearInterval(mapTimer);mapTimer=setInterval(drawMe,3000);
   const g=geoFresh();
   if(fr)map.setView([fr.lat,fr.lng],19);
@@ -2652,6 +2657,29 @@ async function openMap(focusMe,focusRec){
   else if(g)map.setView([g.lat,g.lng],17);
   else map.setView([23.9,120.9],8);
   relabel();
+}
+// 日期圖例（避開目前位置的藍、選取紀錄的紅）；依日期先後配色，日後新增日期時舊日期顏色不變
+const DAY_COLORS=["#2e7d32","#8e24aa","#ef6c00","#00a3a3","#d81b8c","#6d4c41","#c0a800","#37474f","#7cb342","#4527a0"];
+let dayCtl=null;
+function renderDayCtl(dayG){
+  if(dayCtl){dayCtl.remove();dayCtl=null}if(dayG.size<2)return;
+  dayCtl=L.control({position:"bottomleft"});
+  dayCtl.onAdd=()=>{
+    const d=L.DomUtil.create("div","ovctl dayctl");L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+    const h=document.createElement("button");h.type="button";h.className="ovh";const body=document.createElement("div");body.className="daybody";
+    const setFold=v=>{body.hidden=v;h.textContent="拍攝日期 "+(v?"▸":"▾");h.setAttribute("aria-expanded",String(!v));lsSet("eco-dayfold",v?"1":"0")};
+    h.onclick=()=>setFold(!body.hidden);
+    const rows=[],show=(x,on)=>{x.cb.checked=on;if(on)x.g.lay.addTo(mapLayers);else mapLayers.removeLayer(x.g.lay);all.checked=rows.every(y=>y.cb.checked);all.indeterminate=!all.checked&&rows.some(y=>y.cb.checked)};
+    const al=document.createElement("label"),all=document.createElement("input");all.type="checkbox";all.checked=true;al.append(all," 全部");body.appendChild(al);
+    all.onchange=()=>{const on=all.checked;map.closePopup();rows.forEach(x=>show(x,on))};
+    [...dayG].reverse().forEach(([day,g])=>{
+      const lb=document.createElement("label"),cb=document.createElement("input"),dot=document.createElement("span"),st=document.createElement("span");
+      cb.type="checkbox";cb.checked=true;dot.className="daydot";dot.style.background=g.col;st.className="ovst";st.textContent=` ${[...g.stg].join("、")} ${g.n}筆`;
+      const x={g,cb};rows.push(x);cb.onchange=()=>{map.closePopup();show(x,cb.checked)};
+      lb.append(cb,dot,day,st);body.appendChild(lb)});
+    d.append(h,body);setFold(lsGet("eco-dayfold")==="1");return d;
+  };
+  dayCtl.addTo(map);
 }
 // 對位後設計圖（案件 overlays:[{id,title,bounds:[[南,西],[北,東]]}]，Claude 對位後上傳）：地圖右上角勾選開關＋透明度
 let ovCtl=null,ovLayers={},ovOpacity=0.85,ovColor=lsGet("eco-ovcolor")||"#d60078";const ovTint=new Map();
