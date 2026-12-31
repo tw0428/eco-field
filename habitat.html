@@ -580,6 +580,8 @@ function nearestStation(lat,lng){
   if(!best||d<best.off)best={st:s[i].st+t*(s[i+1].st-s[i].st),off:d,r:s[i].r}}
  return best;
 }
+// 現場紀錄未填樁號但有GPS：即時推估（同現場紀錄頁 stkOf）
+function stkOf(r){if(r.stake||r.lat==null)return r.stake||"";const n=nearestStation(r.lat,r.lng);return n&&n.off<=60?"約"+fmtSt(n.st,n.r):""}
 function stationText(r){return r.off>60?`距中心線${Math.round(r.off)}m，可能不在工區`:`約${fmtSt(r.st,r.r)}（距中心線${Math.round(r.off)}m）`}
 async function compress(file){
  let src;try{src=await createImageBitmap(file,{imageOrientation:"from-image"})}
@@ -622,7 +624,7 @@ async function recPick(kind){
  const items=[];recs.filter(r=>r.photos&&r.photos.length).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach(r=>r.photos.forEach(pid=>items.push({pid,r})));
  const pk=document.createElement("div");pk.className="picker";
  pk.innerHTML=`<div class="pkh"><b style="flex:1;align-self:center">從現場紀錄選${KNAME[kind]}照片</b><button class="act" data-x="1">關閉</button></div>`+
-  (items.length?`<div class="rpgrid">${items.map(({pid,r},i)=>`<label class="rpi"><input type="checkbox" data-i="${i}"><img data-blob="${esc(pid)}" alt=""><span>${esc([fmtExifTime(recTaken(r)).slice(5),r.stake,r.category].filter(Boolean).join(" "))}</span>${r.note?`<span class="mut">${esc(r.note)}</span>`:""}</label>`).join("")}</div><button class="act primary" data-ok="1" style="margin-top:8px">加入所選照片</button>`
+  (items.length?`<div class="rpgrid">${items.map(({pid,r},i)=>`<label class="rpi"><input type="checkbox" data-i="${i}"><img data-blob="${esc(pid)}" alt=""><span>${esc([fmtExifTime(recTaken(r)).slice(5),stkOf(r),r.category].filter(Boolean).join(" "))}</span>${r.note?`<span class="mut">${esc(r.note)}</span>`:""}</label>`).join("")}</div><button class="act primary" data-ok="1" style="margin-top:8px">加入所選照片</button>`
    :`<div class="mut">本案件於現場紀錄尚無照片（須為現場紀錄之同一案件）。</div>`);
  pk.querySelector("[data-x]").onclick=()=>pk.remove();
  const ok=pk.querySelector("[data-ok]");
