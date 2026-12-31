@@ -721,7 +721,7 @@ async function fileBlob(id,type){
 }
 // 顯示用的照片也寫回紀錄的GPS與拍攝時間：長按存到手機的照片才有定位
 const photoRec=new Map();
-function blobUrl(id,type){if(!blobCache.has(id))blobCache.set(id,fileBlob(id,type).then(async b=>{const r=photoRec.get(id);if(r)b=await withExif(b,r.lat,r.lng,exifDt(r));return URL.createObjectURL(b)}).catch(e=>{blobCache.delete(id);throw e}));return blobCache.get(id)}
+function blobUrl(id,type){if(!blobCache.has(id))blobCache.set(id,fileBlob(id,type).then(async b=>{const r=photoRec.get(id);if(r)b=await exifFor(r,id,b);return URL.createObjectURL(b)}).catch(e=>{blobCache.delete(id);throw e}));return blobCache.get(id)}
 function setImg(img,id){blobUrl(id,"image/jpeg").then(u=>{img.src=u}).catch(()=>{img.alt="載入失敗"})}
 
 /* ---------- 離線待上傳（IndexedDB）：沒訊號時新紀錄、核對結果先存手機，有訊號自動補傳 ----------
@@ -1178,19 +1178,34 @@ function vSetZoom(z,cx,cy){
   st.scrollLeft=px*z+ml()-(cx??st.clientWidth/2);st.scrollTop=py*z+mt()-(cy??st.clientHeight/2);
 }
 let downloads=null,vCur=null;
+// iPhone：網頁「下載」只會開檔案預覽，不會進相簿 → 圖片改走分享選單「儲存影像」。分享須在點擊當下呼叫，所以開大圖時就在背景備好檔案
+const vIOS=()=>(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))&&apOk();
+const vAlbum=()=>!!vCur&&/^image\//.test(vCur.type||"")&&vIOS();
+const vSaveLabel=()=>{$("vSave").textContent=vAlbum()?"存到相簿":"下載"};
+let vPrep=null;
+async function vFile(cur){
+  let blob=await fileBlob(cur.id,cur.type);
+  // 紀錄裡的照片：上傳時壓縮過、EXIF已清掉，下載時把GPS與拍攝時間寫回（與「下載照片」zip一致）；平面圖、PDF不動
+  const rec=cur.type==="image/jpeg"?records.find(r=>(r.photos||[]).includes(cur.id)):null;
+  if(rec)blob=await exifFor(rec,cur.id,blob);
+  const ext=cur.type==="application/pdf"?"pdf":cur.type==="image/png"?"png":"jpg";
+  return new File([blob],(cur.title||"檔案").replace(/[\\/:*?"<>|]/g,"_")+"."+ext,{type:cur.type||"image/jpeg"});
+}
+function vPrepare(){const cur=vCur,x=vPrep={cur,file:null};x.p=vFile(cur).then(f=>x.file=f);x.p.catch(()=>{if(vPrep===x)vPrep=null});return x}
 $("vSave").onclick=async()=>{
-  if(!downloads||!vCur)return;const b=$("vSave"),old=b.textContent;
+  if(!downloads||!vCur)return;const b=$("vSave"),cur=vCur;
+  const say=(t,ms)=>{if(vCur!==cur)return;b.textContent=t;setTimeout(()=>{if(vCur===cur)vSaveLabel()},ms||2000)};
   try{
+    if(vAlbum()){
+      const x=vPrep&&vPrep.cur===cur?vPrep:vPrepare();
+      if(!x.file){b.disabled=true;b.textContent="準備中…";await x.p;b.disabled=false;if(vCur!==cur)return}
+      try{await navigator.share({files:[x.file]});say("已完成")}
+      catch(e){if(e.name==="AbortError")vSaveLabel();else if(e.name==="NotAllowedError")say("已備妥，請再按一次",6000);else throw e}
+      return}
     b.disabled=true;b.textContent="準備中…";
-    let blob=await fileBlob(vCur.id,vCur.type);
-    // 紀錄裡的照片：上傳時壓縮過、EXIF已清掉，下載時把這筆的GPS與拍攝時間寫回（與「下載照片」zip一致）；平面圖、PDF不動
-    const rec=vCur.type==="image/jpeg"?records.find(r=>(r.photos||[]).includes(vCur.id)):null;
-    if(rec)blob=await withExif(blob,rec.lat,rec.lng,exifDt(rec));
-    const ext=vCur.type==="application/pdf"?"pdf":vCur.type==="image/png"?"png":"jpg";
-    const name=(vCur.title||"檔案").replace(/[\\/:*?"<>|]/g,"_")+"."+ext;
-    await downloads.save({filename:name,data:blob});b.textContent="已下載";
-  }catch(e){b.textContent=e&&e.code==="declined"?old:"下載失敗"}
-  finally{b.disabled=false;setTimeout(()=>{b.textContent=old},2000)}
+    const f=await vFile(cur);await downloads.save({filename:f.name,data:f});say("已下載");
+  }catch(e){if(e&&e.code==="declined")vSaveLabel();else say(vAlbum()?"儲存失敗":"下載失敗")}
+  finally{b.disabled=false}
 };
 // PDF元件約1.3MB：只在真的開PDF時才下載（原本開頁就載，拖慢首次開啟）
 let pdfReady=null;
@@ -1208,7 +1223,7 @@ function loadPdfJs(){
   return pdfReady;
 }
 async function openViewer(id,type,title){
-  vCur={id,type,title};$("vSave").hidden=!downloads;
+  vCur={id,type,title};vPrep=null;$("vSave").hidden=!downloads;$("vSave").disabled=false;vSaveLabel();
   $("vCopy").hidden=type==="application/pdf"||!(navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem)||!matchMedia("(pointer:fine)").matches;
   // 從紀錄小窗打開時，大圖／平面圖要蓋在小窗上面（關掉後回到小窗）
   const tok=++vToken;$("vTitle").textContent=title;$("viewer").classList.toggle("over",!$("recView").hidden);$("viewer").hidden=false;document.body.style.overflow="hidden";
@@ -1230,7 +1245,7 @@ async function openViewer(id,type,title){
     }else{
       const img=new Image();img.alt=title;
       await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;blobUrl(id,type).then(u=>{img.src=u},rej)});
-      if(tok!==vToken)return;box.innerHTML="";box.appendChild(img);vBase=[img.naturalWidth];vImg=img;img.style.marginBottom="0";vFit();
+      if(tok!==vToken)return;box.innerHTML="";box.appendChild(img);vBase=[img.naturalWidth];vImg=img;img.style.marginBottom="0";vFit();if(vAlbum())vPrepare();
     }
   }catch(e){if(tok===vToken)box.innerHTML='<div class="vmsg">無法開啟本檔案（'+(e.message||"載入失敗")+'）。</div>'}
 }
@@ -2483,6 +2498,8 @@ function zipNames(list){const used=new Set();return list.map(r=>{const day=(r.ta
   return r.photos.map(()=>{const name=[day,safeName([r.category,r.sub,r.struct].filter(Boolean).join("-"))+(r.abcd||""),safeName(stkOf(r)),safeName(r.species)].filter(Boolean).join("_");
     let k=name,j=2;while(used.has((r.stage||"")+k))k=name+"_"+j++;used.add((r.stage||"")+k);return (safeName(r.stage)||"未分階段")+"/"+k+".jpg"})})}
 const exifDt=r=>{const s=r.takenAt||fmtMs(r.createdAt);return /^\d{4}\/\d\d\/\d\d \d\d:\d\d$/.test(s)?s.replace(/\//g,":")+":00":""};
+// 寫回照片的位置與時間：一筆多張時用該張自己的（pgeo），沒有個別資料才用紀錄的
+function exifFor(r,id,blob){const g=geoOf(r,id)||{},p=g.lat!=null?g:r;return withExif(blob,p.lat,p.lng,exifDt(g.takenAt?{...r,takenAt:g.takenAt}:r))}
 // zip內檔案時間＝拍攝時間（沒有就用現在）。JSZip寫入的是UTC欄位、解壓時被當本地時間（台北早8小時，10/30實測），
 // 所以傳「本地時間數字當UTC」的Date
 const zipDate=r=>{const m=/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(exifDt(r));
@@ -2527,7 +2544,7 @@ $("zipBtn").onclick=async()=>{
     for(const [ri,r] of list.entries()){
       for(let i=0;i<r.photos.length;i++){
         b.textContent=`準備中 ${++n}/${total}…`;
-        zip.file(names[ri][i],await withExif(await fileBlob(r.photos[i]),r.lat,r.lng,exifDt(r)),{date:zipDate(r)});
+        zip.file(names[ri][i],await exifFor(r,r.photos[i],await fileBlob(r.photos[i])),{date:zipDate(r)});
       }
     }
     b.textContent="壓縮中…";
@@ -2555,7 +2572,7 @@ function apLabel(){const b=$("apBtn");if(!b)return;const its=apItems(),key=its.m
     :`存到相簿（共 ${n} 張）`+split)}
 async function apPrep(b,its,batch){const fs=[];
   for(const [i,x] of batch.entries()){b.textContent=`準備中 ${i+1}/${batch.length}…`;
-    fs.push(new File([await withExif(await fileBlob(x.id),x.r.lat,x.r.lng,exifDt(x.r))],x.name,{type:"image/jpeg"}))}
+    fs.push(new File([await exifFor(x.r,x.id,await fileBlob(x.id))],x.name,{type:"image/jpeg"}))}
   // 系統先說不收（張數或總大小超過）→ 對半縮到收得下為止
   while(fs.length>1&&!navigator.canShare({files:fs})){const k=Math.ceil(fs.length/2);fs.length=k;batch=batch.slice(0,k);ap.n=k}
   ap.files=fs;ap.batch=batch}
@@ -2669,7 +2686,7 @@ async function makeDocx(day,btn){
       if(!g||g.cat!==(r.category||"其他"))groups.push(g={cat:r.category||"其他",subs:[]});let s=g.subs[g.subs.length-1];if(!s||s.k!==sk)g.subs.push(s={k:sk,cells:[]});s.r=s.r||[];s.r.push(r)}
     for(const g of groups)for(const s of g.subs)for(const r of s.r)for(const id of r.photos){const cells=s.cells;
       btn.textContent=`準備照片 ${n+1}/${total}…`;
-      const blob=await withExif(await fileBlob(id),r.lat,r.lng,exifDt(r));let w=4,h=3;
+      const blob=await exifFor(r,id,await fileBlob(id));let w=4,h=3;
       try{const bm=await createImageBitmap(blob);w=bm.width;h=bm.height;bm.close&&bm.close()}catch(e){}
       n++;const rid="rIdImg"+n;zip.file(`word/media/img${n}.jpg`,blob);rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img${n}.jpg"/>`);
       let cx=4000*635,cy=Math.round(cx*h/w);const maxH=2650*635;if(cy>maxH){cx=Math.round(cx*maxH/cy);cy=maxH}
