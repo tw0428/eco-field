@@ -2702,7 +2702,24 @@ function loadLeaflet(){
     s.onload=res;s.onerror=()=>{lfReady=null;rej(new Error("地圖元件載入失敗，請確認網路"))};document.head.appendChild(s)});
   return lfReady;
 }
-const nlsc=k=>L.tileLayer(`https://wmts.nlsc.gov.tw/wmts/${k}/default/GoogleMapsCompatible/{z}/{y}/{x}`,{maxNativeZoom:19,maxZoom:21,attribution:"國土測繪中心"});
+const nlsc=k=>L.tileLayer(`https://wmts.nlsc.gov.tw/wmts/${k}/default/GoogleMapsCompatible/{z}/{y}/{x}`,{maxNativeZoom:19,maxZoom:23,attribution:"國土測繪中心"});
+// Ctrl＋滾輪：以游標為中心微幅縮放（每格0.1級，停在哪就是哪）；一般滾輪與＋－鈕仍為整級。觸控板兩指開合在電腦瀏覽器也是送出 Ctrl＋滾輪
+// 連續捲動時只做 _move（底圖不重載、不閃），停手 0.15 秒才 _moveEnd（補圖磚、重排標籤）
+function fineZoom(m){
+  let t=null,at=null,ll=null;const end=()=>{if(t==null)return;clearTimeout(t);t=null;m._moveEnd(true)};
+  m.getContainer().addEventListener("wheel",e=>{
+    if(!e.ctrlKey&&!e.metaKey){end();return}
+    e.preventDefault();e.stopImmediatePropagation();
+    if(m._animatingZoom)return;
+    const px=e.deltaMode===1?e.deltaY*33:e.deltaMode===2?e.deltaY*100:e.deltaY,dz=Math.abs(px)<50?-px/100:-Math.sign(px)*.1;
+    const z=Math.max(m.getMinZoom(),Math.min(m.getMaxZoom(),m.getZoom()+dz));if(z===m.getZoom())return;
+    // 游標沒動就沿用同一定點，不逐格重算，避免取整誤差累積成偏移
+    const cp=m.mouseEventToContainerPoint(e);if(t==null||!at||!at.equals(cp)){ll=m.containerPointToLatLng(cp);at=cp}
+    if(t==null){m._stop();m._moveStart(true,false)}
+    m._move(m.unproject(m.project(ll,z).subtract(cp.subtract(m.getSize().divideBy(2))),z),z);
+    clearTimeout(t);t=setTimeout(end,150);
+  },{capture:true,passive:false});
+}
 function stgColor(s){const v=getComputedStyle(document.documentElement).getPropertyValue(s==="提報"?"--stg-a":s==="設計"?"--stg-b":"--accent").trim();return v||"#2f6b4f"}
 function drawMe(){
   if(!map)return;const g=geoFresh();if(meLayer){meLayer.remove();meLayer=null}if(!g)return;
@@ -2715,7 +2732,7 @@ async function openMap(focusMe,focusRec){
   $("mapView").classList.toggle("over",!$("recView").hidden);
   $("mapView").hidden=false;document.body.style.overflow="hidden";$("mapTitle").textContent=c.name+(focusRec&&!fr?"（本筆無GPS）":"");geoStart();
   try{await loadLeaflet()}catch(e){$("mapBox").innerHTML='<div class="vmsg">'+e.message+'</div>';return}
-  if(!map){map=L.map("mapBox",{zoomControl:true});baseLayer=nlsc(baseOn).addTo(map);map.on("zoomend",relabel)}
+  if(!map){map=L.map("mapBox",{zoomControl:true});baseLayer=nlsc(baseOn).addTo(map);map.on("zoomend",relabel);fineZoom(map)}
   mapLabels=[];
   map.invalidateSize();if(mapLayers)mapLayers.remove();mapLayers=L.layerGroup().addTo(map);
   const pts=[];
@@ -2860,7 +2877,7 @@ const lblSize=g=>({w:Math.max(...g.lines.map(lblW)),h:g.lines.length*16+8});
 const hit=(a,b)=>a.x1<b.x2&&b.x1<a.x2&&a.y1<b.y2&&b.y1<a.y2;
 function relabel(){
   if(!map)return;if(labelLayer){labelLayer.remove();labelLayer=null}if(stkOff("lbl"))return;labelLayer=L.layerGroup().addTo(map);
-  const zMax=map.getMaxZoom(),groups=[];
+  const zMax=Math.max(21,map.getZoom()),groups=[];
   const boxAt=(g,z,dx,dy,left)=>{const xy=map.project([g.lat,g.lng],z),{w,h}=lblSize(g);const x1=left?xy.x-8-w+dx:xy.x+8+dx;return {x1,x2:x1+w,y1:xy.y+dy-h/2,y2:xy.y+dy+h/2}};
   [...mapLabels].sort((a,b)=>(a.r||"").localeCompare(b.r||"")||a.st-b.st).forEach(p=>{
     const g={lat:p.lat,lng:p.lng,lines:[lblText(p)]},prev=groups[groups.length-1];
