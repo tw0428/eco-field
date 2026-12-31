@@ -253,6 +253,16 @@ html{scroll-padding-top:calc(var(--headh,90px) + 8px)}
 /* 照片牆日期分組標題；整理分類工具列往下捲時固定在置頂區下方，不用回到頂端按「完成整理」 */
 .dayhead{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font-weight:600;font-size:14px}
 .dayhead .n{font-weight:400;color:var(--muted);font-size:12px}.dayhead button{margin-left:auto}
+/* 對照 */
+#daySel{padding:5px 8px;font-size:16px}#daySel.on{border-color:var(--accent)}#filtRow .wsel{min-width:0}#filtRow .wsel-btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp{border-top:1px solid var(--line)}.cmpcols{display:grid;grid-auto-flow:column;grid-auto-columns:calc(50% - 3px);gap:6px;overflow-x:auto}
+.cmpcell{min-width:0;display:flex;flex-direction:column;gap:3px}.cmpcell>b{font-size:13px}.cmpcap{font-size:12px;color:var(--muted);line-height:1.4}
+.cmpph{position:relative;aspect-ratio:4/3;background:var(--soft);border-radius:6px;overflow:hidden}.cmpph img{width:100%;height:100%;object-fit:contain;display:block;cursor:pointer}
+.cmpnav{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:rgba(0,0,0,.6);color:#fff;border-radius:18px;font-size:12px;white-space:nowrap}
+.cmpnav button{width:36px;height:32px;padding:0;border:0;background:none;color:#fff;font-size:20px;line-height:1}
+#cmpPanes{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+.cmppane{flex:1;min-height:0}.cmppane .cmpph{flex:1;min-height:0;aspect-ratio:auto}.cmpbar{display:flex;align-items:center;gap:6px;overflow-x:auto;flex:none}.cmpbar button{white-space:nowrap;flex:none}.cmpbar .mini{margin-left:auto}
+@media (orientation:landscape){#cmpPanes{flex-direction:row}}
 .srttools{position:sticky;top:var(--headh,0px);z-index:35;background:var(--bg);padding:6px 0;margin-bottom:6px}
 #viewer.over{z-index:55}#mapView.over{z-index:52}
 #recView .rvq{max-width:640px;margin:12px auto 0;display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
@@ -284,6 +294,7 @@ html{scroll-padding-top:calc(var(--headh,90px) + 8px)}
   /* 照片大小拉桿（--tile，照片牆與列表各記各的）：照片牆每格最小寬；列表改多欄卡片，縮圖＝--tile */
   .wall{grid-template-columns:repeat(auto-fill,minmax(var(--tile,150px),1fr))}
   #listTools .tilesz{display:flex}
+  .cmpcols{grid-auto-columns:var(--tile,300px)}
   #recList[data-mode="list"]{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--tile,96px) + 260px),1fr));gap:8px;align-content:start}
   #recList[data-mode="list"]>.dayhead,#recList[data-mode="list"]>.empty{grid-column:1/-1}
   #recList[data-mode="list"] .rec.compact .ph,#recList[data-mode="list"] .rec.compact .ph img{width:var(--tile,96px);height:var(--tile,96px)}
@@ -294,6 +305,15 @@ html{scroll-padding-top:calc(var(--headh,90px) + 8px)}
 </head>
 <body>
 
+<div id="cmpView" class="viewer" hidden>
+  <div class="vbar">
+    <span class="vtitle" id="cmpTitle"></span>
+    <button type="button" id="cmpPrev" aria-label="上一處">‹ 上一處</button>
+    <button type="button" id="cmpNext" aria-label="下一處">下一處 ›</button>
+    <button type="button" id="cmpClose" class="primary">關閉</button>
+  </div>
+  <div id="cmpPanes"></div>
+</div>
 <div id="viewer" class="viewer" hidden>
   <div class="vbar">
     <span id="vTitle" class="vtitle"></span>
@@ -432,8 +452,8 @@ html{scroll-padding-top:calc(var(--headh,90px) + 8px)}
 
   <section aria-label="紀錄列表" class="list">
     <div class="sectionhead"><h2 id="listTitle">本案紀錄</h2><span class="status" id="listCount"></span></div>
-    <div class="row" id="listTools" hidden><div class="seg"><button type="button" data-mode="list">列表</button><button type="button" data-mode="wall">照片牆</button></div><label class="tilesz" title="照片大小"><i class="ic ic-img"></i><input type="range" id="tileIn" min="60" max="420" step="10" aria-label="照片大小"></label><button type="button" id="expBtn" style="margin-left:auto;padding:6px 10px;font-size:14px"><i class="ic ic-up"></i>匯出</button><button type="button" id="dlBtn"><i class="ic ic-down"></i>下載照片</button></div>
-    <div class="row" id="filtRow" hidden><label for="filtSel" class="lbl" style="margin:0;white-space:nowrap">篩選</label><select id="filtSel" class="grow"></select></div>
+    <div class="row" id="listTools" hidden><div class="seg"><button type="button" data-mode="list">列表</button><button type="button" data-mode="wall">照片牆</button><button type="button" data-mode="cmp">對照</button></div><label class="tilesz" title="照片大小"><i class="ic ic-img"></i><input type="range" id="tileIn" min="60" max="420" step="10" aria-label="照片大小"></label><button type="button" id="expBtn" style="margin-left:auto;padding:6px 10px;font-size:14px"><i class="ic ic-up"></i>匯出</button><button type="button" id="dlBtn"><i class="ic ic-down"></i>下載照片</button></div>
+    <div class="row" id="filtRow" hidden><label for="filtSel" class="lbl" style="margin:0;white-space:nowrap">篩選</label><select id="daySel" aria-label="日期" hidden></select><select id="filtSel" class="grow"></select></div>
     <div id="offSheet" class="sheet" hidden><div class="sheetbody"><div class="sheethead"><b style="font-size:17px">離線包</b><button type="button" id="offClose">關閉</button></div><div id="offBox" class="expbox"></div></div></div>
     <div id="dlSheet" class="sheet" hidden><div class="sheetbody"><div class="sheethead"><b style="font-size:17px">下載照片</b><button type="button" id="dlClose">關閉</button></div><div class="expbox">
       <div class="row" style="margin:0" id="dlZoneRow" hidden><span class="lbl" style="margin:0">工區</span><select id="dlZone" class="grow"></select></div>
@@ -823,7 +843,7 @@ function fillSel(s,ph,opts,v){s.innerHTML="";[["",ph],...opts.map(o=>[o,o])].for
 // 友善措施只選措施種類，不再選ABCD（填表時依種類判斷）；舊紀錄的abcd保留顯示
 $("subSel").onchange=e=>{sub=e.target.value;abcd="";renderChips()};
 $("structSel").onchange=e=>{struct=e.target.value;renderChips()};
-$("subSel").after(wrapSelect($("subSel"),1));$("structSel").after(wrapSelect($("structSel"),1));{const fw=wrapSelect($("filtSel"),1);fw.classList.add("grow");$("filtSel").after(fw)}
+$("subSel").after(wrapSelect($("subSel"),1));$("structSel").after(wrapSelect($("structSel"),1));{const fw=wrapSelect($("filtSel"),1);fw.classList.add("grow");$("filtSel").after(fw);$("daySel").after(wrapSelect($("daySel"),1))}
 function renderChips(){
   // 新紀錄預設「未分類」（排最前）：先存上去，之後在照片牆「整理分類」慢慢分；編輯舊紀錄不加
   const base=[...(editing?[]:["未分類"]),...(CATS_BY[curStage()]||CATS_BY["施工中"])];
@@ -1211,7 +1231,7 @@ async function openViewer(id,type,title){
     }
   }catch(e){if(tok===vToken)box.innerHTML='<div class="vmsg">無法開啟本檔案（'+(e.message||"載入失敗")+'）。</div>'}
 }
-function closeViewer(){vToken++;$("viewer").hidden=true;$("vContent").innerHTML="";document.body.style.overflow=$("recView").hidden?"":"hidden";
+function closeViewer(){vToken++;$("viewer").hidden=true;$("vContent").innerHTML="";document.body.style.overflow=$("recView").hidden&&$("cmpView").hidden?"":"hidden";
   if(vNav){vNav=null;["vPrev","vNext","vPick"].forEach(k=>$(k).hidden=true);renderRecords()}}
 // 整理分類檢視大圖：‹ › 換張（鍵盤←→）、勾選（空白鍵），關閉後照片牆的勾選同步
 let vNav=null;
@@ -1748,6 +1768,17 @@ $("caseSaveBtn").onclick=async()=>{
 /* ---------- 紀錄列表 ---------- */
 // 篩選（列表、照片牆共用）：依本案現有的類別→細項→構造物產生選項，另有★意見、待補說明、各階段；換案件就清掉
 let recFilt="",filtCase="";
+// 日期選單（列表、照片牆）：兩個以上日期才出現；換案件清掉。選了某日後又存入其他日期的新紀錄時自動回到全部日期，避免以為沒存到
+let dayFilt="",dayCase="",dayNew=0;
+function renderDaySel(list,off){
+  const s=$("daySel"),cnt=new Map();list.forEach(r=>{const d=recDay(r);cnt.set(d,(cnt.get(d)||0)+1)});
+  const nw=Math.max(...list.map(r=>r.createdAt||0));
+  if(dayCase!==curCase){dayCase=curCase;dayFilt=""}else if(dayFilt&&nw>dayNew&&list.some(r=>r.createdAt===nw&&recDay(r)!==dayFilt))dayFilt="";
+  dayNew=nw;if(!cnt.has(dayFilt))dayFilt="";
+  s.innerHTML="";[["",`全部日期`],...[...cnt.keys()].sort().reverse().map(d=>[d,`${d}（${cnt.get(d)}）`])].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;o.selected=v===dayFilt;s.appendChild(o)});
+  s.classList.toggle("on",!!dayFilt);s.hidden=off||cnt.size<2;
+  return dayFilt&&!off?list.filter(r=>recDay(r)===dayFilt):list;
+}
 const filtOk=(r,f)=>{if(!f)return true;const [k,v]=[f.slice(0,f.indexOf(":")),f.slice(f.indexOf(":")+1)];
   if(k==="op")return !!r.op;if(k==="todo")return !r.species&&!r.note;if(k==="stg")return (r.stage||"")===v;
   const p=v.split("|");return (r.category||"")===p[0]&&(p.length<2||(r.sub||"")===p[1])&&(p.length<3||(r.struct||"")===p[2])};
@@ -1780,10 +1811,11 @@ function renderRecords(){
   if(!c){$("filtRow").hidden=true;box.innerHTML='<div class="empty">選擇或新增案件後，紀錄列示於此。</div>';return}
   $("listTools").hidden=!list.length;$("filtRow").hidden=!list.length;renderNear();
   if(!list.length){box.innerHTML='<div class="empty">本案尚無紀錄。拍照或填寫上方欄位後，按「儲存紀錄」。</div>';return}
-  const shown=renderFilt(list);rvShown=listMode()==="wall"?shown.filter(r=>r.photos&&r.photos.length):shown;
+  const isCmp=listMode()==="cmp",dl=renderDaySel(list,isCmp),shown=renderFilt(dl);rvShown=listMode()==="wall"?shown.filter(r=>r.photos&&r.photos.length):shown;
   try{apLabel()}catch(e){}
   if(shown.length<list.length)$("listCount").textContent=`${shown.length}／${list.length} 筆`;
-  if(listMode()==="wall"){renderWall(box,shown,list);return}
+  if(isCmp){renderCmp(box,shown);return}
+  if(listMode()==="wall"){renderWall(box,shown,dl);return}
   if(!shown.length){box.innerHTML='<div class="empty">本篩選條件下無紀錄。</div>';return}
   // 拍攝日期跨兩天以上：依日期分段（新的在上），每段有標題與筆數
   const dm=new Map();shown.forEach(r=>{const d=recDay(r);if(!dm.has(d))dm.set(d,[]);dm.get(d).push(r)});
@@ -1987,7 +2019,7 @@ function rvGo(d){if(!rvCur||!rvOk())return;const i=rvShown.findIndex(x=>x.id===r
 // 詳情窗的補說明有改動還沒存：關閉／換筆前先問
 let rvDirty=null;
 const rvOk=()=>!rvDirty||!rvDirty()||confirm("本筆修改尚未儲存，是否不儲存並離開？");
-function closeRec(){if(!rvOk())return false;rvDirty=null;$("recView").hidden=true;$("rvBody").innerHTML="";document.body.style.overflow="";rvCur=null}
+function closeRec(){if(!rvOk())return false;rvDirty=null;$("recView").hidden=true;$("rvBody").innerHTML="";document.body.style.overflow=$("cmpView").hidden?"":"hidden";rvCur=null}
 // 編輯中看平面圖：只有一張直接開，多張列清單（設計圖在前、意見原文在後）；看完關掉回到小窗原位
 $("rvPlan").onclick=()=>{const c=cases.find(x=>x.id===(rvCur&&rvCur.caseId||curCase));const ps=(c&&c.plans)||[];if(!ps.length)return;
   const open=p=>openViewer(p.id,p.type,p.title||"平面圖");if(ps.length===1){open(ps[0]);return}
@@ -2178,12 +2210,13 @@ camLoad();
 const listMode=()=>lsGet("eco-listmode")||"list";
 function renderSeg(){document.querySelectorAll("#listTools [data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===listMode())));tileUpd()}
 // 電腦版照片大小拉桿（手機不顯示）：照片牆、列表各記一個值
-const TILE_DEF={wall:150,list:96};
-function tileUpd(){const m=listMode()==="wall"?"wall":"list",v=+lsGet("eco-tile-"+m)||TILE_DEF[m];
+const TILE_DEF={wall:150,list:96,cmp:300};const tileMode=()=>{const m=listMode();return TILE_DEF[m]?m:"list"};
+function tileUpd(){const m=tileMode(),v=+lsGet("eco-tile-"+m)||TILE_DEF[m];
   $("tileIn").value=v;$("recList").dataset.mode=m;$("recList").style.setProperty("--tile",v+"px")}
-$("tileIn").oninput=e=>{const m=listMode()==="wall"?"wall":"list";lsSet("eco-tile-"+m,e.target.value);$("recList").style.setProperty("--tile",e.target.value+"px")};
+$("tileIn").oninput=e=>{const m=tileMode();lsSet("eco-tile-"+m,e.target.value);$("recList").style.setProperty("--tile",e.target.value+"px")};
 document.querySelectorAll("#listTools [data-mode]").forEach(b=>b.onclick=()=>{lsSet("eco-listmode",b.dataset.mode);renderSeg();renderRecords()});
 renderSeg();
+$("daySel").onchange=e=>{dayFilt=e.target.value;srtSel.clear();srtFM=false;srtPick=null;e.target.blur();renderRecords()};
 $("filtSel").onchange=e=>{recFilt=e.target.value;srtSel.clear();srtFM=false;e.target.blur();renderRecords()};
 const recTitle=r=>[r.stage,catText(r),r.stake,r.species].filter(Boolean).join("｜");
 // 整理分類：照片牆上勾選多筆，下方點類別一次改好（批次上傳的「未分類」可篩出來慢慢分）
@@ -2310,6 +2343,78 @@ function renderWall(box,list,all){
   if(srtOn){srtBar(bar,list);box.appendChild(bar)}
   if(none&&!srtOn){const n=document.createElement("div");n.className="empty";n.textContent=`另有 ${none} 筆無照片之紀錄，請切換至「列表」查看。`;box.appendChild(n)}
 }
+
+/* ---------- 對照：同一位置、不同日期的照片並排 ---------- */
+// 位置：照片自己的GPS → 紀錄的GPS → 樁號文字換算到設計中心線（起訖超過60 m的不算）
+function stakePos(text){
+  const c=cases.find(x=>x.id===curCase),s=c&&Array.isArray(c.stakes)?c.stakes.filter(p=>p.lat!=null):[];if(!text||s.length<2)return null;
+  const m=/([^\s、，,~～()（）約]*)([+-])(\d+(?:\.\d+)?)(?:\s*[~～]\s*(?:[^\s、，,~～()（）]*[+-])?(\d+(?:\.\d+)?))?/.exec(text);if(!m)return null;
+  const rt=s.some(p=>(p.r||"")===m[1])?m[1]:"",km=rt?0:/^(\d+)K$/i.test(m[1])?+RegExp.$1*1000:null;if(km==null)return null;
+  const sg=m[2]==="-"?-1:1,a=sg*(km+ +m[3]),b=m[4]!=null?sg*(km+ +m[4]):a;if(Math.abs(b-a)>60)return null;const st=(a+b)/2;
+  for(let i=0;i<s.length-1;i++){const p=s[i],q=s[i+1];if((p.r||"")!==rt||(q.r||"")!==rt||p.st===q.st)continue;const t=(st-p.st)/(q.st-p.st);if(t>=0&&t<=1)return {lat:p.lat+t*(q.lat-p.lat),lng:p.lng+t*(q.lng-p.lng)}}
+  return null;
+}
+const cmpDist=(a,b)=>Math.hypot((a.lng-b.lng)*Math.cos(a.lat*Math.PI/180)*111320,(a.lat-b.lat)*110540);
+const CMP_R=[10,20,50],cmpR=()=>{const v=+lsGet("eco-cmpr");return CMP_R.includes(v)?v:20};
+let cmpGroups=[],cmpCur=null;const cmpPick=new Set(); // cmpPick：各處各日期目前翻到的那張（重畫後維持）
+function cmpBuild(list){
+  const items=[];let noPos=0;
+  list.forEach(r=>(r.photos||[]).forEach(p=>{const g=geoOf(r,p)||{},gps=g.lat!=null?g:r.lat!=null?r:null,pos=gps||stakePos(g.stake||r.stake);
+    if(!pos){noPos++;return}
+    const tk=g.takenAt||r.takenAt||fmtMs(r.createdAt);items.push({r,p,lat:pos.lat,lng:pos.lng,day:tk.slice(0,10),time:tk.slice(11,16),byStake:!gps})}));
+  // 每次取「半徑內日期最多、張數最多」的一張當中心，半徑內的歸同一處；不逐張串接，避免整條溪連成一處
+  const R=cmpR(),nb=items.map(a=>items.map((b,i)=>cmpDist(a,b)<=R?i:-1).filter(i=>i>=0)),used=new Set(),groups=[];
+  for(;;){let best=null;
+    items.forEach((a,i)=>{if(used.has(i))return;const m=nb[i].filter(j=>!used.has(j)),d=new Set(m.map(j=>items[j].day)).size;if(d>1&&(!best||d>best.d||d===best.d&&m.length>best.m.length))best={i,m,d}});
+    if(!best)break;best.m.forEach(j=>used.add(j));
+    const c=items[best.i],by=new Map();best.m.map(j=>items[j]).sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)).forEach(x=>{x.off=cmpDist(c,x);if(!by.has(x.day))by.set(x.day,[]);by.get(x.day).push(x)});
+    groups.push({c,ns:nearestStation(c.lat,c.lng),n:best.m.length,days:[...by].map(([day,ph])=>({day,ph}))})}
+  groups.sort((a,b)=>{const x=a.ns,y=b.ns;return x&&y&&x.st!=null&&y.st!=null?(x.r||"").localeCompare(y.r||"")||x.st-y.st:b.c.lat-a.c.lat});
+  groups.forEach((g,i)=>{const s=fillOf(g.ns);g.title=g.ns&&g.ns.st!=null&&s?s:`位置${i+1}`+(s?`（近${s}）`:"")});
+  return {groups,noPos,days:new Set(items.map(x=>x.day)).size,single:items.length-used.size};
+}
+const cmpIdx=d=>{const i=d.ph.findIndex(x=>cmpPick.has(x.p));return i>=0?i:d.ph.reduce((b,x,k)=>x.off<d.ph[b].off?k:b,0)};
+const cmpTurn=(d,i)=>{d.ph.forEach(x=>cmpPick.delete(x.p));cmpPick.add(d.ph[(i+d.ph.length)%d.ph.length].p)};
+const cmpCap=x=>[x.time,x.r.stake,x.r.struct||x.r.sub||x.r.category].filter(Boolean).join(" ")+(x.byStake?"（無GPS，依樁號）":"");
+// 一個日期一格：照片＋‹ 2/5 ›；onImg＝點照片
+function cmpCell(d,onImg){
+  const w=document.createElement("div"),ph=document.createElement("div"),im=document.createElement("img"),cap=document.createElement("div");w.className="cmpcell";ph.className="cmpph";cap.className="cmpcap";im.loading="lazy";ph.appendChild(im);
+  let ct=null;const show=()=>{const x=d.ph[cmpIdx(d)];im.removeAttribute("src");im.alt=x.day+" "+recTitle(x.r);im.dataset.p=x.p;blobUrl(x.p,"image/jpeg").then(u=>{if(im.dataset.p===x.p)im.src=u}).catch(()=>{im.alt="載入失敗"});cap.textContent=cmpCap(x);if(ct)ct.textContent=`${cmpIdx(d)+1}/${d.ph.length}`};
+  im.onclick=()=>onImg(d.ph[cmpIdx(d)]);
+  if(d.ph.length>1){const nav=document.createElement("div");nav.className="cmpnav";ct=document.createElement("span");
+    const mk=(t,l,k)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.setAttribute("aria-label",l);b.onclick=()=>{cmpTurn(d,cmpIdx(d)+k);show()};return b};
+    nav.append(mk("‹","上一張",-1),ct,mk("›","下一張",1));ph.appendChild(nav)}
+  w.append(ph,cap);show();return w;
+}
+function renderCmp(box,list){
+  const o=cmpBuild(list);cmpGroups=o.groups;rvShown=[...new Set(cmpGroups.flatMap(g=>g.days.flatMap(d=>d.ph.map(x=>x.r))))];
+  const tb=document.createElement("div");tb.className="row";tb.style.margin="0";const l=document.createElement("span");l.className="lbl";l.style.margin="0";l.textContent="同一位置之範圍";
+  const sg=document.createElement("div");sg.className="seg";CMP_R.forEach(v=>{const b=document.createElement("button");b.type="button";b.textContent=v+" m";b.setAttribute("aria-pressed",String(v===cmpR()));b.onclick=()=>{lsSet("eco-cmpr",String(v));renderRecords()};sg.appendChild(b)});tb.append(l,sg);box.appendChild(tb);
+  const h=document.createElement("div");h.className="hint";h.textContent=cmpGroups.length?`共 ${cmpGroups.length} 處有不同日期之照片，按照片可放大對照。`+(o.single?`另 ${o.single} 張之範圍內僅有單一日期，未列。`:"")+(o.noPos?`${o.noPos} 張無GPS且無法由樁號換算，未列。`:""):
+    o.days<2?`可判定位置之照片均為同一日期，無可對照者。`+(o.noPos?`另 ${o.noPos} 張無GPS且無法由樁號換算位置。`:""):"此範圍內無不同日期之照片，得放大範圍。"+(o.noPos?`另 ${o.noPos} 張無GPS且無法由樁號換算位置。`:"");box.appendChild(h);
+  cmpGroups.forEach((g,gi)=>{
+    const s=document.createElement("section");s.className="cmp";const hd=document.createElement("div");hd.className="dayhead";const t=document.createElement("span");t.textContent=g.title;const n=document.createElement("span");n.className="n";n.textContent=`${g.days.length} 個日期，${g.n} 張`;hd.append(t,n);
+    const cols=document.createElement("div");cols.className="cmpcols";
+    g.days.forEach((d,di)=>{const w=cmpCell(d,()=>openCmp(gi,di)),b=document.createElement("b");b.textContent=d.day;w.prepend(b);cols.appendChild(w)});
+    s.append(hd,cols);box.appendChild(s)});
+  // 放大對照開著時資料有變（例如改了紀錄）：找回同一處重畫，找不到就關閉
+  if(!$("cmpView").hidden&&cmpCur){const gi=cmpGroups.findIndex(g=>g.days.some(d=>d.ph.some(x=>x.p===cmpCur.key)));if(gi<0)closeCmp();else{const ds=cmpGroups[gi].days,f=k=>Math.max(0,ds.findIndex(d=>d.day===k));cmpCur.gi=gi;cmpCur.sel=cmpCur.day.map(f);drawCmp()}}
+}
+// 放大對照：直向上下、橫向左右兩格，各自選日期與換張；預設左（上）為較早日期
+function openCmp(gi,di){const n=cmpGroups[gi].days.length;let a=0,b=n-1;if(di!=null&&di>0&&di<n-1)b=di;cmpCur={gi,sel:[a,b]};$("cmpView").hidden=false;document.body.style.overflow="hidden";drawCmp()}
+function drawCmp(){
+  const g=cmpGroups[cmpCur.gi],box=$("cmpPanes");cmpCur.key=g.c.p;cmpCur.day=cmpCur.sel.map(i=>g.days[i].day);
+  $("cmpTitle").textContent=`${cmpCur.gi+1}/${cmpGroups.length}　${g.title}`;$("cmpPrev").disabled=cmpCur.gi===0;$("cmpNext").disabled=cmpCur.gi===cmpGroups.length-1;
+  box.innerHTML="";cmpCur.sel.forEach((si,k)=>{
+    const d=g.days[si],w=cmpCell(d,x=>openViewer(x.p,"image/jpeg",x.day+"　"+recTitle(x.r)));w.classList.add("cmppane");
+    const bar=document.createElement("div");bar.className="cmpbar";
+    g.days.forEach((y,i)=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=y.day;b.setAttribute("aria-pressed",String(i===si));b.onclick=()=>{cmpCur.sel[k]=i;drawCmp()};bar.appendChild(b)});
+    const rb=document.createElement("button");rb.type="button";rb.className="mini";rb.textContent="開啟紀錄";rb.onclick=()=>openRec(d.ph[cmpIdx(d)].r);bar.appendChild(rb);
+    w.prepend(bar);box.appendChild(w)});
+}
+function closeCmp(){$("cmpView").hidden=true;$("cmpPanes").innerHTML="";cmpCur=null;document.body.style.overflow="";if(listMode()==="cmp")renderRecords()}
+$("cmpClose").onclick=closeCmp;$("cmpPrev").onclick=()=>openCmp(cmpCur.gi-1);$("cmpNext").onclick=()=>openCmp(cmpCur.gi+1);
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("cmpView").hidden&&$("viewer").hidden&&$("recView").hidden&&$("mapView").hidden)closeCmp()},true);
 
 /* ---------- 下載本案照片（zip，依階段分資料夾，檔名帶日期、類別、樁號） ---------- */
 let zipReady=null;
