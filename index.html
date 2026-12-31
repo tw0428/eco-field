@@ -275,7 +275,7 @@ html{scroll-padding-top:calc(var(--headh,90px) + 8px)}
 @media (min-width:900px) and (pointer:fine){
   #recView .rvbody{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(380px,.85fr);gap:24px;align-items:start;padding:16px max(16px,calc((100% - 1400px)/2)) 16px}
   #recView .rvbody .rec{max-width:none;margin:0}
-  #recView .rvbody .rec .imgs img{max-height:calc(100vh - 150px)}
+  #recView .rvbody .rec .imgs img{max-height:var(--rvimg,calc(100vh - 230px))}
   #recView .rvq{max-width:none;margin:0;border-top:0;padding-top:0;position:sticky;top:0;max-height:calc(100vh - 90px);overflow:auto;padding-right:4px}
   #recView .rvq .rvbar{position:sticky;bottom:0;max-width:none;margin:0;padding:10px 0 8px}
   #recView .rvbody>.rvbar{grid-column:2;max-width:none;margin:0} /* 視窗開啟後才拉寬時，儲存列還在窄版位置的保險 */
@@ -1955,8 +1955,16 @@ function openRec(r){
   $("rvPlan").hidden=!(c.plans||[]).length;
   const i=rvShown.findIndex(x=>x.id===r.id);$("rvPrev").hidden=$("rvNext").hidden=i<0||rvShown.length<2;
   if(i>=0){$("rvPrev").disabled=i===0;$("rvNext").disabled=i===rvShown.length-1;$("rvTitle").textContent=`${i+1}/${rvShown.length}　`+recTitle(r)}
-  $("recView").hidden=false;document.body.style.overflow="hidden";
+  $("recView").hidden=false;document.body.style.overflow="hidden";rvFit();
 }
+// 電腦寬版：照片高度依上方標題／說明與下方座標列的實際高度計算，讓最上方樁號到第一張照片座標同在一個畫面（便於擷圖）；說明很長時照片至少留 280px
+function rvFit(){
+  const b=$("rvBody"),im=b.querySelector(".rec .imgs");if($("recView").hidden||!im)return;if(!RV_WIDE.matches){b.style.removeProperty("--rvimg");return}
+  const top=im.getBoundingClientRect().top-b.getBoundingClientRect().top+b.scrollTop,row=im.querySelector(".photorow"),m2=rvCur&&(rvCur.photos||[]).length===1?b.querySelector(".rec .meta2"):null;
+  const h=e=>e?e.getBoundingClientRect().height+10:0;
+  b.style.setProperty("--rvimg",Math.max(280,Math.floor(b.clientHeight-top-h(row)-h(m2)-14))+"px");
+}
+addEventListener("resize",rvFit);
 // 詳情窗直接補說明：不用跳回上面的表單；「儲存並下一筆」配合篩選「待補說明」一路補下去（電腦 Ctrl+Enter）
 function rvQuick(r){
   const f=document.createElement("div");f.className="rvq";
